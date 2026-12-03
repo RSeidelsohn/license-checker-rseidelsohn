@@ -27,6 +27,15 @@
 We're moving everything over to [@lizenz/checker](https://www.npmjs.com/package/@lizenz/checker). Its initial `1.0.0`
 is a 100% compatible drop-in replacement. Further development, updates, and features will happen there, as well.
 
+### How to migrate
+
+1. Update to `6.0.0` first. There is a
+  [migration guide](https://github.com/RSeidelsohn/license-checker-rseidelsohn/blob/master/MIGRATION.md) on GitHub.
+2. Make sure your project works as intended with `6.0.0`.
+3. Finish the migration to `@lizenz/checker`. There is a
+   [guide](https://github.com/lizenz-tooling/checker/blob/main/docs/migration-from-license-checker-rseidelsohn.md)
+  there, as well.
+
 ### 🤔 But why?
 
 This (admittedly oddly-named) package started as a fork of Dav Glass' "O.G."
