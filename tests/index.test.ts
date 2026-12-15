@@ -534,6 +534,34 @@ describe('should output the location of the license files', () => {
 			});
 	});
 
+	it('copies an explicit custom license outside the scan when discovery finds none', async () => {
+		const dir = createTempDirectory();
+		try {
+			const root = path.join(dir, 'project');
+			writePackage(root, { name: 'test-project', version: '1.0.0', license: 'MIT' });
+			const licenseFile = path.join(dir, 'fallback.txt');
+			fs.writeFileSync(licenseFile, 'Explicit license');
+			const files = path.join(dir, 'copies');
+			const out = path.join(dir, 'reports', 'licenses.json');
+			const result = await runLicenseCheck({
+				start: root,
+				customFormat: { licenseFile },
+				relativeLicensePath: true,
+				files,
+				out,
+				json: true,
+			});
+
+			const copy = path.join(files, 'test-project@1.0.0-LICENSE.txt');
+			expect(fs.readFileSync(copy, 'utf8')).toBe('Explicit license');
+			expect(result['test-project@1.0.0'].licenseFile).toBe(licenseFile);
+			const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+			expect(report['test-project@1.0.0'].licenseFile).toBe(path.relative(path.dirname(out), copy));
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it.each([
 		false,
 		true,
