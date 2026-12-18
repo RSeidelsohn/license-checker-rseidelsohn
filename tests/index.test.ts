@@ -533,6 +533,71 @@ describe('should output the location of the license files', () => {
 				expect(dep.licenseFile?.substring(0, 1)).not.toBe('/');
 			});
 	});
+
+	it('copies an explicit custom license outside the scan when discovery finds none', async () => {
+		const dir = createTempDirectory();
+		try {
+			const root = path.join(dir, 'project');
+			writePackage(root, { name: 'test-project', version: '1.0.0', license: 'MIT' });
+			const licenseFile = path.join(dir, 'fallback.txt');
+			fs.writeFileSync(licenseFile, 'Explicit license');
+			const files = path.join(dir, 'copies');
+			const out = path.join(dir, 'reports', 'licenses.json');
+			const result = await runLicenseCheck({
+				start: root,
+				customFormat: { licenseFile },
+				relativeLicensePath: true,
+				files,
+				out,
+				json: true,
+			});
+
+			const copy = path.join(files, 'test-project@1.0.0-LICENSE.txt');
+			expect(fs.readFileSync(copy, 'utf8')).toBe('Explicit license');
+			expect(result['test-project@1.0.0'].licenseFile).toBe(licenseFile);
+			const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+			expect(report['test-project@1.0.0'].licenseFile).toBe(path.relative(path.dirname(out), copy));
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it.each([
+		false,
+		true,
+	])('preserves API license paths when copying files with relativeLicensePath=%s', async relativeLicensePath => {
+		const root = createTempDirectory();
+		try {
+			const dependency = path.join(root, 'node_modules', 'test-dependency');
+			writePackage(root, {
+				name: 'test-project',
+				version: '1.0.0',
+				license: 'MIT',
+				dependencies: { 'test-dependency': '1.0.0' },
+			});
+			writePackage(dependency, { name: 'test-dependency', version: '1.0.0', license: 'MIT' });
+			fs.writeFileSync(path.join(root, 'LICENSE'), 'Project license');
+			fs.writeFileSync(path.join(dependency, 'LICENSE'), 'Clarified dependency license');
+			const clarificationsFile = path.join(root, 'clarifications.json');
+			fs.writeFileSync(clarificationsFile, JSON.stringify({ 'test-dependency@1.0.0': { licenseFile: 'LICENSE' } }));
+
+			const options = { start: root, relativeLicensePath, clarificationsFile, clarificationsMatchAll: true };
+			const original = await runLicenseCheck(options);
+			const files = path.join(root, 'copies');
+			const out = path.join(root, 'reports', 'licenses.json');
+			const results = await runLicenseCheck({ ...options, files, out, json: true });
+			expect(results).toEqual(original);
+
+			const dependencyCopy = path.join(files, 'test-dependency@1.0.0-LICENSE.txt');
+			expect(fs.readFileSync(dependencyCopy, 'utf8')).toBe('Clarified dependency license');
+			const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+			expect(report['test-dependency@1.0.0'].licenseFile).toBe(
+				relativeLicensePath ? path.relative(path.dirname(out), dependencyCopy) : dependencyCopy
+			);
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
 });
 
 describe('handle copyright statement', () => {

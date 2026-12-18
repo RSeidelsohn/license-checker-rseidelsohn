@@ -161,7 +161,8 @@ supported `runLicenseCheck` options and their types.
 - `--out [filepath]` write the data to a specific file
 - `--plainVertical` output license info in plain vertical format like [Angular CLI does](https://angular.io/3rdpartylicenses.txt)
 - `--production` only show production dependencies.
-- `--relativeLicensePath` output the location of the license files as relative paths
+- `--relativeLicensePath` output license file paths relative to the scanned package. With `--files`, paths point to the
+  copies and are relative to the working directory or the directory containing `--out`.
 - `--relativeModulePath` output the location of the module files as relative paths
 - `--start [filepath]` path of the initial JSON to look for
 - `--summary` output a summary of the license usage
