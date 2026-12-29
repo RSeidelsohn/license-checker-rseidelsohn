@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.0.0 The final one (deprecation version)
+
+This package has reached its end of life. Please switch to
+[@lizenz/checker](https://www.npmjs.com/package/@lizenz/checker).
+
 ## 6.0.0-rc.1
 
 This is the release candidate for the "last version" of this tool. We're planning to create a new package under a nicer
