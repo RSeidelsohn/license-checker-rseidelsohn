@@ -28,6 +28,22 @@ describe('license parser', () => {
 		expect(data).toBe('MIT*');
 	});
 
+	it('prefers a LicenseRef header to an MIT-like grant', () => {
+		const text =
+			'MIT variant\nSPDX-License-Identifier: LicenseRef-MITNC-1.0\n\n' +
+			'Permission is hereby granted, free of charge, to any person except the parties listed below.';
+		expect(detectLicenseTitle(text)).toBe('LicenseRef-MITNC-1.0*');
+		expect(detectLicenseTitle('SPDX-License-Identifier: LicenseRef-Example\r\nMIT')).toBe('LicenseRef-Example*');
+		expect(detectLicenseTitle('LicenseRef-Example')).toBe('LicenseRef-Example');
+	});
+
+	it('does not extract just one operand or an example LicenseRef', () => {
+		const header = 'SPDX-License-Identifier: LicenseRef-Example';
+		expect(detectLicenseTitle(`${header} OR MIT`)).not.toBe('LicenseRef-Example*');
+		expect(detectLicenseTitle(`${header}\nSPDX-License-Identifier: MIT`)).not.toBe('LicenseRef-Example*');
+		expect(detectLicenseTitle(`Example: ${header}`)).not.toBe('LicenseRef-Example*');
+	});
+
 	it('Non-MIT word check', () => {
 		const data = detectLicenseTitle('prefixMIT\n');
 		expect(data).not.toBe('MIT*');

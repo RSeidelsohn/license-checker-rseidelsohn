@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { collectLicenseResults } from '../../lib/licenses/collect-license-results.js';
 
@@ -9,6 +10,13 @@ const collect = (rootPackage: Record<string, unknown>, options: Record<string, u
 	});
 
 describe('collectLicenseResults', () => {
+	it('prefers the license file to an unrelated README mention', () => {
+		const root = { name: 'root', version: '1.0.0', root: true, readme: 'Based on an earlier BSD project.' };
+		const fixture = path.join(import.meta.dirname, '../fixtures/license-file-only');
+		expect(collect({ ...root, path: fixture })['root@1.0.0'].licenses).toBe('MIT*');
+		expect(collect(root)['root@1.0.0'].licenses).toBe('BSD*');
+	});
+
 	it('collects license info while respecting dependency depth', () => {
 		const rootPackage = {
 			name: 'root',
