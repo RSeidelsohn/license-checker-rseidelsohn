@@ -22,6 +22,24 @@ describe('license checker bin', { timeout: 10e3 }, () => {
 		expect(stdout).toBe(`"module name","license","repository"\n"${fixturePackageName}","${fixtureLicense}",""\n`);
 	});
 
+	it('should use the columns from --customPath in CSV output', async () => {
+		const cwd = fs.mkdtempSync(path.join(tmpdir(), 'license-checker-rseidelsohn-csv-'));
+		try {
+			fs.writeFileSync(
+				path.join(cwd, 'package.json'),
+				JSON.stringify({ name: 'test-package', version: '1.0.0', license: 'MIT' })
+			);
+			fs.writeFileSync(path.join(cwd, 'columns.json'), JSON.stringify({ name: '', licenses: '' }));
+
+			const { code, stderr, stdout } = await runBin(['--csv', '--customPath', 'columns.json'], { cwd });
+			expect(code).toBe(0);
+			expect(stderr).toBe('');
+			expect(stdout).toBe('"module name","name","licenses"\n"test-package@1.0.0","test-package","MIT"\n');
+		} finally {
+			fs.rmSync(cwd, { recursive: true, force: true });
+		}
+	});
+
 	it('should output JSON from the CLI', async () => {
 		const { code, stderr, stdout } = await runBin(['--json'], { cwd: fixturePath });
 		const output = JSON.parse(stdout);
@@ -173,6 +191,86 @@ describe('license checker bin', { timeout: 10e3 }, () => {
 		expect(code).toBe(0);
 		expect(files).toContain('license-file-only@1.2.3-LICENSE.txt');
 		fs.rmSync(outDir, { recursive: true });
+	});
+
+	it.each([
+		{ destination: 'stdout without --files', files: false, out: undefined },
+		{ destination: 'stdout with --files', files: true, out: undefined },
+		{ destination: '--out with --files', files: true, out: path.join('reports', 'licenses.json') },
+		{
+			destination: 'plain vertical --out with --files',
+			files: true,
+			out: path.join('reports', 'licenses.txt'),
+			plainVertical: true,
+		},
+	])('should resolve license files from --start for $destination', async ({ files, out, plainVertical }) => {
+		const root = fs.mkdtempSync(path.join(tmpdir(), 'license-checker-rseidelsohn-relative-'));
+		try {
+			const cwd = path.join(root, 'caller');
+			const project = path.join(root, 'project');
+			const dependencyPath = path.join('node_modules', 'test-dependency');
+			const dependency = path.join(project, dependencyPath);
+			fs.mkdirSync(cwd);
+			fs.mkdirSync(dependency, { recursive: true });
+			fs.writeFileSync(
+				path.join(project, 'package.json'),
+				JSON.stringify({
+					name: 'test-project',
+					version: '1.0.0',
+					license: 'MIT',
+					dependencies: { 'test-dependency': '1.0.0' },
+				})
+			);
+			fs.writeFileSync(
+				path.join(dependency, 'package.json'),
+				JSON.stringify({ name: 'test-dependency', version: '1.0.0', license: 'MIT' })
+			);
+			fs.writeFileSync(path.join(project, 'LICENSE'), 'Project license');
+			fs.writeFileSync(path.join(dependency, 'LICENSE'), 'Dependency license');
+			fs.writeFileSync(path.join(cwd, 'LICENSE'), 'Competing license in the working directory');
+
+			const args = [
+				'--start',
+				path.relative(cwd, project),
+				'--production',
+				'--direct=0',
+				'--relativeLicensePath',
+				plainVertical ? '--plainVertical' : '--json',
+			];
+			if (files) {
+				args.push('--files', 'licenses');
+			}
+			if (out) {
+				args.push('--out', out);
+			}
+			const { code, stderr, stdout } = await runBin(args, { cwd });
+			expect(code).toBe(0);
+			expect(stderr).toBe('');
+			if (out) {
+				expect(stdout).toBe('');
+			}
+			const report = out ? fs.readFileSync(path.join(cwd, out), 'utf8') : stdout;
+			const output = plainVertical ? null : JSON.parse(report);
+			for (const [name, source, contents] of [
+				['test-project@1.0.0', 'LICENSE', 'Project license'],
+				['test-dependency@1.0.0', path.join(dependencyPath, 'LICENSE'), 'Dependency license'],
+			]) {
+				if (files) {
+					const copy = path.join(cwd, 'licenses', `${name}-LICENSE.txt`);
+					const reportDir = out ? path.dirname(path.join(cwd, out)) : cwd;
+					if (plainVertical) {
+						expect(report).toContain(contents);
+					} else {
+						expect(output[name].licenseFile).toBe(path.relative(reportDir, copy));
+					}
+					expect(fs.readFileSync(copy, 'utf8')).toBe(contents);
+				} else {
+					expect(output[name].licenseFile).toBe(source);
+				}
+			}
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	// this test sometimes takes a while
